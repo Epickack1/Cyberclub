@@ -18,8 +18,16 @@ public final class AuthDtos {
             @NotBlank(message = "Укажите email") @Email(message = "Некорректный email") @Size(max = 100)
             String email,
             @NotBlank(message = "Укажите пароль") @Size(max = 128)
-            String password) {
+            String password,
+            @Schema(description = "Тип клиента: WEB или NATIVE. Поле необязательно для клиентов КР3.")
+            ClientType clientType) {
+
+        public LoginRequest(String email, String password) {
+            this(email, password, null);
+        }
     }
+
+    public enum ClientType { WEB, NATIVE }
 
     public record RefreshRequest(
             @NotBlank(message = "Укажите refreshToken") @Size(max = 200)

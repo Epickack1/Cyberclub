@@ -1,0 +1,4 @@
+<resources>
+    <string name="no_bookings">Бронирования не найдены</string>
+    <string name="booking_page">Страница %1$d из %2$d · всего %3$d</string>
+</resources>

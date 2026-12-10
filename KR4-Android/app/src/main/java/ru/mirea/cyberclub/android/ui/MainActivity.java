@@ -21,6 +21,10 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -41,6 +45,8 @@ public final class MainActivity extends AppCompatActivity {
     static final int PAPER = Color.rgb(243, 246, 242);
     static final int ACCENT = Color.rgb(36, 87, 68);
     static final Gson JSON = new Gson();
+    private static final DateTimeFormatter BIRTH_DATE = DateTimeFormatter.ofPattern("dd.MM.uuuu")
+        .withResolverStyle(ResolverStyle.STRICT);
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final OnBackPressedCallback backHandler = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() {
@@ -50,6 +56,7 @@ public final class MainActivity extends AppCompatActivity {
     private Runnable back;
     private int screen;
     private int pending;
+    private boolean registering;
     LinearLayout root;
     private ProgressBar progress;
     ApiProvider provider;
@@ -289,10 +296,14 @@ public final class MainActivity extends AppCompatActivity {
         if (ex instanceof HttpError http && http.status == 401 && provider.session().accessToken() == null) {
             login("Сессия истекла. Войдите снова.");
         } else {
-            message(ex instanceof IOException && !(ex instanceof HttpError)
-                ? "Связь с CyberClub недоступна. Проверьте запуск КР3 и адрес API."
-                : show(ex.getMessage()));
+            showRequestError(ex);
         }
+    }
+
+    private void showRequestError(Exception ex) {
+        message(ex instanceof IOException && !(ex instanceof HttpError)
+            ? "Связь с CyberClub недоступна. Проверьте запуск КР3 и адрес API."
+            : show(ex.getMessage()));
     }
 
     void save(Callable<?> work,AlertDialog dialog,Runnable after) {
@@ -310,6 +321,7 @@ public final class MainActivity extends AppCompatActivity {
         EditText email = field(content,"Электронная почта","",InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password = secret(content,"Пароль");
         Button signIn = button(content,"Войти",() -> {});
+        Button signUp = button(content,"Зарегистрироваться",() -> register(value(email),() -> login(""),false));
         signIn.setOnClickListener(v -> {
             String username = value(email);
             String supplied = password(password);
@@ -318,10 +330,71 @@ public final class MainActivity extends AppCompatActivity {
                 return;
             }
             signIn.setEnabled(false);
+            signUp.setEnabled(false);
             async(() -> {
                 provider.session().apply(execute(provider.publicApi().login(new LoginRequest(username,supplied))));
                 return true;
-            }, ignored -> { password.setText(""); home(); }, error -> { signIn.setEnabled(true); error(error); });
+            }, ignored -> { password.setText(""); home(); }, ex -> {
+                signIn.setEnabled(true);
+                signUp.setEnabled(true);
+                showRequestError(ex);
+            });
+        });
+    }
+
+    void registerClient(Runnable returnToUsers) {
+        register("",returnToUsers,true);
+    }
+
+    private void register(String suggestedEmail,Runnable previous,boolean byAdmin) {
+        screen(byAdmin ? "Создать клиента" : "Регистрация",() -> { if (!registering) previous.run(); });
+        LinearLayout content = scrolling();
+        EditText nickname = text(content,"Ник","");
+        EditText fullName = text(content,"ФИО","");
+        EditText phone = field(content,"Телефон (+7XXXXXXXXXX)","",InputType.TYPE_CLASS_PHONE);
+        EditText email = field(content,"Электронная почта",suggestedEmail,
+            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText birthDate = text(content,"Дата рождения (дд.мм.гггг)","");
+        EditText secret = secret(content,byAdmin ? "Временный пароль" : "Пароль");
+        EditText repeat = secret(content,"Повторите пароль");
+        Button submit = button(content,"Создать аккаунт",() -> {});
+        submit.setOnClickListener(v -> {
+            String username = value(email);
+            String supplied = password(secret);
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(username).matches()) {
+                message("Укажите корректный адрес электронной почты.");
+                return;
+            }
+            String validation = PasswordValidator.validate(supplied,username);
+            if (validation != null) { message(validation); return; }
+            if (!supplied.equals(password(repeat))) { message("Пароли не совпадают."); return; }
+            LocalDate birthday;
+            try {
+                birthday = LocalDate.parse(value(birthDate),BIRTH_DATE);
+            } catch (DateTimeParseException e) {
+                message("Укажите дату рождения в формате дд.мм.гггг.");
+                return;
+            }
+            JsonObject request = payload(Map.of("nickname",value(nickname),"fullName",value(fullName),
+                "phone",value(phone),"email",username,"birthDate",birthday.toString(),"password",supplied));
+            registering = true;
+            submit.setEnabled(false);
+            async(() -> {
+                if (byAdmin) execute(api.createClient(request));
+                else provider.session().apply(execute(provider.publicApi().register(request)));
+                return true;
+            }, ignored -> {
+                registering = false;
+                if (byAdmin) {
+                    previous.run();
+                    message("Клиент создан. При первом входе ему нужно сменить временный пароль.");
+                } else home();
+            }, ex -> {
+                registering = false;
+                submit.setEnabled(true);
+                if (byAdmin) error(ex);
+                else showRequestError(ex);
+            });
         });
     }
 

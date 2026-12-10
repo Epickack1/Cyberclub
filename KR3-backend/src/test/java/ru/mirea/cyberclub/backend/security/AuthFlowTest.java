@@ -235,6 +235,31 @@ class AuthFlowTest {
     }
 
     @Test
+    void adminCreatesClientCardAndAccountTogether() throws Exception {
+        JsonNode admin = login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String path = "/api/admin/users/clients";
+        var client = json.createObjectNode().put("nickname", "admin_guest").put("fullName", "Новый клиент")
+                .put("phone", "+79990001164").put("email", "newguest@mail.test")
+                .put("birthDate", "2000-05-17").put("password", "short");
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(client.toString()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(auth(post(path), admin).contentType(MediaType.APPLICATION_JSON).content(client.toString()))
+                .andExpect(status().isBadRequest());
+
+        client.put("password", "Visit2026club");
+        mvc.perform(auth(post(path), admin).contentType(MediaType.APPLICATION_JSON).content(client.toString()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.roles[0]").value("CLIENT"))
+                .andExpect(jsonPath("$.clientId").isNumber())
+                .andExpect(jsonPath("$.mustChangePassword").value(true));
+        JsonNode guest = login("newguest@mail.test", "Visit2026club");
+        changePassword(guest, "Visit2026club", "Changed2026club").andExpect(status().isNoContent());
+        mvc.perform(auth(get("/api/me/client"), login("newguest@mail.test", "Changed2026club")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value("admin_guest"));
+    }
+
+    @Test
     void temporaryPasswordMustBeChangedFirst() throws Exception {
         JsonNode admin = login(ADMIN_EMAIL, ADMIN_PASSWORD);
         String body = json.writeValueAsString(java.util.Map.of("email", "newbie@cyberclub.local",

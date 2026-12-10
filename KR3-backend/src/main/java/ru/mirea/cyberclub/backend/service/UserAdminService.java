@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.mirea.cyberclub.backend.domain.Client;
 import ru.mirea.cyberclub.backend.domain.Role;
 import ru.mirea.cyberclub.backend.domain.UserAccount;
+import ru.mirea.cyberclub.backend.dto.ClientDtos.ClientRequest;
+import ru.mirea.cyberclub.backend.dto.ClientSelfDtos.RegisterRequest;
 import ru.mirea.cyberclub.backend.dto.UserDtos.CreateUserRequest;
 import ru.mirea.cyberclub.backend.dto.UserDtos.TemporaryPasswordResponse;
 import ru.mirea.cyberclub.backend.dto.UserDtos.UpdateUserRequest;
@@ -51,17 +53,20 @@ public class UserAdminService {
 
     private final UserAccountRepository users;
     private final ClientRepository clients;
+    private final ClientService clientService;
     private final RefreshSessionRepository sessions;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
     private final AuditService audit;
     private final Clock clock;
 
-    public UserAdminService(UserAccountRepository users, ClientRepository clients, RefreshSessionRepository sessions,
+    public UserAdminService(UserAccountRepository users, ClientRepository clients, ClientService clientService,
+                            RefreshSessionRepository sessions,
                             PasswordEncoder passwordEncoder, PasswordPolicy passwordPolicy, AuditService audit,
                             Clock clock) {
         this.users = users;
         this.clients = clients;
+        this.clientService = clientService;
         this.sessions = sessions;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
@@ -115,6 +120,14 @@ public class UserAdminService {
         audit.record("USER_CREATED", AuditService.USER, user.getId(), "Зарегистрирован " + user.getEmail()
                 + " (" + rolesText(user.getRoles()) + "), пароль временный");
         return UserMapper.toResponse(user, clock.instant());
+    }
+
+    @Transactional
+    public UserResponse createClient(RegisterRequest request) {
+        String email = UserAccount.normalizeEmail(request.email());
+        var client = clientService.create(new ClientRequest(request.nickname(), request.fullName(), request.phone(),
+                email, request.birthDate(), null));
+        return create(new CreateUserRequest(email, client.fullName(), request.password(), Set.of(Role.CLIENT)));
     }
 
     @Transactional

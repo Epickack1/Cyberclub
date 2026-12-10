@@ -16,7 +16,8 @@ import static ru.mirea.cyberclub.android.ui.MainActivity.*;
 
 final class AdminScreens {
     private static final String[] STATION_TYPES = {"STANDARD","VIP","BOOTCAMP","CONSOLE"};
-    private static final String[] ROLES = {"VIEWER","OPERATOR","ADMIN","CLIENT"};
+    private static final List<String> STAFF_ROLES = List.of("VIEWER","OPERATOR","ADMIN");
+    private static final List<String> NEW_USER_ROLES = List.of("VIEWER","OPERATOR","ADMIN","CLIENT");
     private final MainActivity ui;
 
     AdminScreens(MainActivity ui) { this.ui = ui; }
@@ -89,6 +90,7 @@ final class AdminScreens {
         box.addView(actions);
         ui.button(actions,"Найти",() -> users(value(search),0));
         ui.button(actions,"Создать",() -> userForm(null,query,page));
+        ui.button(box,"Создать клиента",() -> ui.registerClient(() -> users(query,page)));
         ui.async(() -> execute(ui.api.users(query,page)), result -> {
             if (result.content.isEmpty()) ui.paragraph(box,"Пользователи не найдены.");
             for (CurrentUser person : result.content) {
@@ -115,8 +117,11 @@ final class AdminScreens {
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText name = ui.text(form,"Отображаемое имя",person == null ? "" : person.displayName);
         EditText supplied = person == null ? ui.secret(form,"Пароль") : null;
+        boolean editingClient = person != null && person.has("CLIENT");
+        List<String> editableRoles = person == null ? NEW_USER_ROLES : editingClient ? List.of() : STAFF_ROLES;
+        if (editingClient) ui.paragraph(form,"Роль: Клиент");
         List<CheckBox> selections = new ArrayList<>();
-        for (String code : ROLES) {
+        for (String code : editableRoles) {
             CheckBox check = new CheckBox(ui);
             check.setText(roles(java.util.Set.of(code)));
             check.setChecked(person == null ? "VIEWER".equals(code) : person.has(code));
@@ -133,7 +138,8 @@ final class AdminScreens {
                 ui.message("Укажите почту и имя минимум из двух символов."); return;
             }
             List<String> assigned = new ArrayList<>();
-            for (int i=0;i<ROLES.length;i++) if (selections.get(i).isChecked()) assigned.add(ROLES[i]);
+            if (editingClient) assigned.add("CLIENT");
+            for (int i=0;i<editableRoles.size();i++) if (selections.get(i).isChecked()) assigned.add(editableRoles.get(i));
             if (assigned.isEmpty() || (assigned.contains("CLIENT") && assigned.size() > 1)) {
                 ui.message("Выберите роли. Роль клиента используется отдельно от ролей сотрудников."); return;
             }

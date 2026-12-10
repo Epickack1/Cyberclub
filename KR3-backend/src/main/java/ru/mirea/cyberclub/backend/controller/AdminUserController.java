@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import ru.mirea.cyberclub.backend.dto.ClientSelfDtos.RegisterRequest;
 import ru.mirea.cyberclub.backend.dto.PageResponse;
 import ru.mirea.cyberclub.backend.dto.UserDtos.CreateUserRequest;
 import ru.mirea.cyberclub.backend.dto.UserDtos.EnabledRequest;
@@ -64,6 +65,12 @@ public class AdminUserController {
                     + "от 8 символов, буквы и цифры; при первом входе его нужно сменить.")
     public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(admin.create(request));
+    }
+
+    @PostMapping("/clients")
+    @Operation(summary = "Создать карточку клиента и учётную запись с временным паролем")
+    public ResponseEntity<UserResponse> createClient(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(admin.createClient(request));
     }
 
     @PutMapping("/{id}")

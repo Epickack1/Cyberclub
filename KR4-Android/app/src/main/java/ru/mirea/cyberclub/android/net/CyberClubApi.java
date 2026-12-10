@@ -11,6 +11,7 @@ import ru.mirea.cyberclub.android.model.ApiModels.*;
 
 public interface CyberClubApi {
     @POST("auth/login") Call<AuthResponse> login(@Body LoginRequest request);
+    @POST("auth/register") Call<AuthResponse> register(@Body JsonObject request);
     @POST("auth/refresh") Call<AuthResponse> refresh(@Body RefreshRequest request);
     @POST("auth/logout") Call<Void> logout(@Body RefreshRequest request);
     @GET("auth/me") Call<CurrentUser> me();
@@ -45,6 +46,7 @@ public interface CyberClubApi {
 
     @GET("admin/users") Call<Page<CurrentUser>> users(@Query("q") String query, @Query("page") int page);
     @POST("admin/users") Call<CurrentUser> createUser(@Body JsonObject request);
+    @POST("admin/users/clients") Call<CurrentUser> createClient(@Body JsonObject request);
     @PUT("admin/users/{id}") Call<CurrentUser> editUser(@Path("id") String id, @Body JsonObject request);
     @POST("admin/users/{id}/reset-password") Call<TempPassword> resetPassword(@Path("id") String id);
     @GET("admin/audit") Call<Page<Audit>> audit(@Query("q") String query, @Query("page") int page);
